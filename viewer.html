@@ -183,6 +183,9 @@ function show(gltf, label){
     if (o.isMesh){
       o.castShadow = true;
       o.receiveShadow = true;
+      // Seated poses exceed the authored standing-pose skin bounds: without this the
+      // characters can vanish on close cameras.
+      if (o.isSkinnedMesh) o.frustumCulled = false;
       const g = o.geometry;
       if (g){
         const n = g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0);
@@ -275,6 +278,7 @@ function loadURL(url, label){
 
 /* quick-load buttons (work when served over http) */
 const QUICK = [
+  ['Couple studio', 'models/couple_studio.glb', 'husband + wife, 6 cameras'],
   ['Studio V2 — full scene', 'models/studio_v2_full_scene.glb', 'room + seated narrator'],
   ['Room — empty set', 'models/room_interior_set.glb', 'the studio shell'],
   ['M008 — old man', 'models/narrator_old_man_M008.glb', 'narrator, overcoat'],

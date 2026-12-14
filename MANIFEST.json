@@ -2,8 +2,98 @@
   "repository": "cmdarri/fraz-narrator-studio",
   "generated": "2026-12-14",
   "units": "metres",
+  "up_axis": "Y",
   "format": "glTF 2.0 binary (.glb)",
   "assets": [
+    {
+      "library_id": null,
+      "path": "models/couple_studio.glb",
+      "description": "Couple studio scene: room + husband and wife seated, 6 cameras, 3 lights",
+      "bytes": 52826632,
+      "mb": 50.38,
+      "sha256": "907462948945a7f1d2db4fe634dce8baf23f134c4894c02e22b3d75445fe1e29",
+      "library_id_note": "not catalogued in 3D_LIBRARY",
+      "gltf_version": "2.0",
+      "generator": "Khronos glTF Blender I/O v4.5.51",
+      "nodes": 496,
+      "meshes": 72,
+      "triangles": 460018,
+      "vertices": 338719,
+      "materials": 118,
+      "images": 27,
+      "textures": 36,
+      "animations": [
+        {
+          "name": "Both_Idle",
+          "duration_s": 8.04
+        },
+        {
+          "name": "Husband_Talks",
+          "duration_s": 8.04
+        },
+        {
+          "name": "Wife_Talks",
+          "duration_s": 8.04
+        },
+        {
+          "name": "Both_Talk",
+          "duration_s": 6.25
+        },
+        {
+          "name": "Husband_Waves",
+          "duration_s": 8.04
+        },
+        {
+          "name": "Wife_Waves",
+          "duration_s": 8.04
+        },
+        {
+          "name": "Both_Wave",
+          "duration_s": 3.62
+        },
+        {
+          "name": "Ambient",
+          "duration_s": 4.04
+        },
+        {
+          "name": "LampSwing",
+          "duration_s": 3.54
+        },
+        {
+          "name": "WindowOpen",
+          "duration_s": 4.38
+        }
+      ],
+      "skins": [
+        {
+          "joints": 179
+        },
+        {
+          "joints": 227
+        }
+      ],
+      "blendshapes": 67,
+      "cameras": [
+        "Cam_Room",
+        "Cam_Talk",
+        "Cam_Close",
+        "Cam_Two_9x16",
+        "Cam_Husband_9x16",
+        "Cam_Wife_9x16"
+      ],
+      "lights": [
+        "Light_Sun",
+        "Light_Fill",
+        "Light_Lamp"
+      ],
+      "extensions": [
+        "KHR_lights_punctual",
+        "KHR_materials_emissive_strength",
+        "KHR_materials_specular",
+        "KHR_materials_unlit"
+      ],
+      "copyright": null
+    },
     {
       "library_id": null,
       "path": "models/studio_v2_full_scene.glb",
@@ -11,6 +101,7 @@
       "bytes": 29758196,
       "mb": 28.38,
       "sha256": "bfdf96b39cc564201bfd30c8a0a447bcade3f9cbf58daf3cf4092308a2bc3929",
+      "library_id_note": "not catalogued in 3D_LIBRARY",
       "gltf_version": "2.0",
       "generator": "Khronos glTF Blender I/O v4.5.51",
       "nodes": 260,
@@ -21,34 +112,94 @@
       "images": 27,
       "textures": 36,
       "animations": [
-        "WindowOpen",
-        "DrawersOpen",
-        "LampSwing",
-        "Ambient",
-        "NotebookOpen",
-        "OnAirBlink",
-        "CameraPushIn",
-        "SitIdle",
-        "SitTalk",
-        "SitWave",
-        "StandUp",
-        "SitDown",
-        "StandIdle",
-        "SipCoffee",
-        "Gag_WindowOpen",
-        "Gag_WindowClose"
+        {
+          "name": "WindowOpen",
+          "duration_s": 4.38
+        },
+        {
+          "name": "DrawersOpen",
+          "duration_s": 4
+        },
+        {
+          "name": "LampSwing",
+          "duration_s": 3.54
+        },
+        {
+          "name": "Ambient",
+          "duration_s": 4.04
+        },
+        {
+          "name": "NotebookOpen",
+          "duration_s": 4.17
+        },
+        {
+          "name": "OnAirBlink",
+          "duration_s": 2.04
+        },
+        {
+          "name": "CameraPushIn",
+          "duration_s": 5
+        },
+        {
+          "name": "SitIdle",
+          "duration_s": 8.04
+        },
+        {
+          "name": "SitTalk",
+          "duration_s": 6.25
+        },
+        {
+          "name": "SitWave",
+          "duration_s": 3.62
+        },
+        {
+          "name": "StandUp",
+          "duration_s": 2.3
+        },
+        {
+          "name": "SitDown",
+          "duration_s": 2.4
+        },
+        {
+          "name": "StandIdle",
+          "duration_s": 8.0
+        },
+        {
+          "name": "SipCoffee",
+          "duration_s": 7.2
+        },
+        {
+          "name": "Gag_WindowOpen",
+          "duration_s": 23.7
+        },
+        {
+          "name": "Gag_WindowClose",
+          "duration_s": 23.7
+        }
       ],
-      "skins": 1,
-      "joints": 179,
+      "skins": [
+        {
+          "joints": 179
+        }
+      ],
       "blendshapes": 67,
+      "cameras": [
+        "Cam_Room",
+        "Cam_Talk",
+        "Cam_Close"
+      ],
+      "lights": [
+        "Light_Sun",
+        "Light_Fill",
+        "Light_Lamp"
+      ],
       "extensions": [
         "KHR_lights_punctual",
         "KHR_materials_emissive_strength",
         "KHR_materials_specular",
         "KHR_materials_unlit"
       ],
-      "copyright": null,
-      "library_id_note": "not yet catalogued in 3D_LIBRARY; newest export of the studio set"
+      "copyright": null
     },
     {
       "library_id": "M149",
@@ -67,17 +218,47 @@
       "images": 27,
       "textures": 36,
       "animations": [
-        "WindowOpen",
-        "DrawersOpen",
-        "LampSwing",
-        "Ambient",
-        "NotebookOpen",
-        "OnAirBlink",
-        "CameraPushIn"
+        {
+          "name": "WindowOpen",
+          "duration_s": 4.38
+        },
+        {
+          "name": "DrawersOpen",
+          "duration_s": 4
+        },
+        {
+          "name": "LampSwing",
+          "duration_s": 3.54
+        },
+        {
+          "name": "Ambient",
+          "duration_s": 4.04
+        },
+        {
+          "name": "NotebookOpen",
+          "duration_s": 4.17
+        },
+        {
+          "name": "OnAirBlink",
+          "duration_s": 2.04
+        },
+        {
+          "name": "CameraPushIn",
+          "duration_s": 5
+        }
       ],
-      "skins": 0,
-      "joints": 0,
+      "skins": [],
       "blendshapes": 0,
+      "cameras": [
+        "Cam_Room",
+        "Cam_Talk",
+        "Cam_Close"
+      ],
+      "lights": [
+        "Light_Sun",
+        "Light_Fill",
+        "Light_Lamp"
+      ],
       "extensions": [
         "KHR_lights_punctual",
         "KHR_materials_emissive_strength",
@@ -103,16 +284,39 @@
       "images": 0,
       "textures": 0,
       "animations": [
-        "Idle",
-        "Walk",
-        "Wave",
-        "Talk",
-        "ExpressionTour",
-        "ExpressionSheet"
+        {
+          "name": "Idle",
+          "duration_s": 8.0
+        },
+        {
+          "name": "Walk",
+          "duration_s": 1.1
+        },
+        {
+          "name": "Wave",
+          "duration_s": 3.6
+        },
+        {
+          "name": "Talk",
+          "duration_s": 6.21
+        },
+        {
+          "name": "ExpressionTour",
+          "duration_s": 11.0
+        },
+        {
+          "name": "ExpressionSheet",
+          "duration_s": 18.3
+        }
       ],
-      "skins": 1,
-      "joints": 179,
+      "skins": [
+        {
+          "joints": 179
+        }
+      ],
       "blendshapes": 67,
+      "cameras": [],
+      "lights": [],
       "extensions": [],
       "copyright": null
     },
@@ -133,18 +337,46 @@
       "images": 0,
       "textures": 0,
       "animations": [
-        "Idle",
-        "Walk",
-        "Wave",
-        "Talk",
-        "ExpressionTour",
-        "ExpressionSheet"
+        {
+          "name": "Idle",
+          "duration_s": 8.0
+        },
+        {
+          "name": "Walk",
+          "duration_s": 1.1
+        },
+        {
+          "name": "Wave",
+          "duration_s": 3.6
+        },
+        {
+          "name": "Talk",
+          "duration_s": 6.21
+        },
+        {
+          "name": "ExpressionTour",
+          "duration_s": 11.0
+        },
+        {
+          "name": "ExpressionSheet",
+          "duration_s": 18.3
+        }
       ],
-      "skins": 1,
-      "joints": 227,
+      "skins": [
+        {
+          "joints": 227
+        }
+      ],
       "blendshapes": 67,
+      "cameras": [],
+      "lights": [],
       "extensions": [],
       "copyright": null
     }
-  ]
+  ],
+  "preview": {
+    "path": "preview.png",
+    "bytes": 543913,
+    "sha256": "7c4c595cc6a35be5ca13f4fb2f2435e5c8f2795e87504497e84fa44842557aee"
+  }
 }
