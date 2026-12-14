@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Narrator Studio — 3D Viewer</title>
+<style>
+  :root{--bg:#12141c;--ink:#e8ecf6;--mut:#8d97ad;--acc:#5ee0c0}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font:13px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #panel{position:fixed;top:14px;left:14px;width:284px;background:rgba(27,31,43,.93);
+    border:1px solid #2c3346;border-radius:12px;padding:12px;backdrop-filter:blur(8px);z-index:5}
+  h1{font-size:11px;margin:0 0 10px;letter-spacing:.8px;color:var(--mut);text-transform:uppercase}
+  button{background:#252c3d;color:var(--ink);border:1px solid #333d54;border-radius:8px;
+    padding:7px 10px;font:inherit;cursor:pointer;transition:.15s}
+  button:hover{background:#2f3850;border-color:#445070}
+  button.on{background:var(--acc);color:#0d1418;border-color:var(--acc);font-weight:600}
+  button:disabled{opacity:.4;cursor:default}
+  select{width:100%;margin:8px 0;background:#252c3d;color:var(--ink);
+    border:1px solid #333d54;border-radius:8px;padding:6px}
+  .row{display:flex;gap:6px;margin-bottom:8px}
+  .row>*{flex:1}
+  .quick button{width:100%;text-align:left;font-size:12px;padding:6px 9px;margin-bottom:5px}
+  .quick .tag{color:var(--mut);font-size:11px}
+  .quick button.on .tag{color:#20423b}
+  #stats{margin-top:10px;padding-top:10px;border-top:1px solid #2c3346;
+    color:var(--mut);font-size:12px;white-space:pre-line}
+  #drop{position:fixed;inset:0;display:none;place-items:center;background:rgba(94,224,192,.12);
+    border:3px dashed var(--acc);z-index:9;font-size:20px;font-weight:600;color:var(--acc)}
+  body.dragging #drop{display:grid}
+  #err{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#5a1f28;
+    border:1px solid #8a3040;color:#ffd9de;padding:10px 15px;border-radius:8px;
+    display:none;max-width:78vw;z-index:10}
+  #file{display:none}
+  #hint{position:fixed;right:16px;bottom:14px;color:#5a6377;font-size:12px;z-index:5}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel">
+  <h1>Narrator Studio</h1>
+  <div class="quick" id="quick"></div>
+  <div class="row">
+    <button id="pick">Choose .glb…</button>
+    <button id="reset">Reset view</button>
+  </div>
+  <div class="row">
+    <button id="rot">Auto-rotate</button>
+    <button id="wire">Wireframe</button>
+  </div>
+  <div class="row">
+    <button id="play" disabled>Play</button>
+  </div>
+  <select id="clip" disabled></select>
+  <div id="stats">Loading…</div>
+</div>
+
+<div id="drop">Drop the .glb here</div>
+<div id="err"></div>
+<div id="hint">drag · scroll to zoom · right-drag to pan</div>
+<input id="file" type="file" accept=".glb,.gltf">
+
+<script src="viewer.bundle.js"></script>
+<script>
+const {THREE, GLTFLoader, OrbitControls} = GV;
+const $ = id => document.getElementById(id);
+
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x12141c);
+
+const camera = new THREE.PerspectiveCamera(38, 1, .01, 4000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = .08;
+controls.autoRotateSpeed = 1.4;
+
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x40352c, 1.15));
+const key = new THREE.DirectionalLight(0xfff2dc, 2.2);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.bias = -0.0004;
+scene.add(key);
+scene.add(key.target);
+
+const grid = new THREE.GridHelper(10, 10, 0x4b5573, 0x2a3145);
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(1, 64),
+  new THREE.ShadowMaterial({opacity:.34})
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(grid, ground);
+
+let root = null, mixer = null, actions = [], clips = [], playing = false;
+const clock = new THREE.Clock();
+
+/* ---------- helpers ---------- */
+function fail(msg){
+  const e = $('err');
+  e.textContent = msg;
+  e.style.display = 'block';
+  clearTimeout(fail.t);
+  fail.t = setTimeout(() => e.style.display = 'none', 9000);
+}
+
+function disposeTree(o){
+  o.traverse(n => {
+    if (n.geometry) n.geometry.dispose();
+    if (n.material){
+      (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => {
+        for (const k in m){ const v = m[k]; if (v && v.isTexture) v.dispose(); }
+        m.dispose();
+      });
+    }
+  });
+}
+
+function visibleBox(){
+  const bb = new THREE.Box3();
+  if (!root) return bb;
+  root.updateMatrixWorld(true);
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    let p = o, vis = true;
+    while (p && p !== root.parent){ if (p.visible === false){ vis = false; break; } p = p.parent; }
+    if (vis) bb.expandByObject(o);
+  });
+  if (bb.isEmpty()) bb.setFromObject(root);
+  return bb;
+}
+
+function frame(){
+  if (!root) return;
+  const bb = visibleBox();
+  const c = bb.getCenter(new THREE.Vector3());
+  const sz = bb.getSize(new THREE.Vector3());
+  const r = Math.max(sz.length() / 2, .05);
+
+  const gd = Math.max(sz.x, sz.z) * 2.6 + .6;
+  grid.scale.setScalar(gd / 10);
+  grid.position.set(c.x, 0, c.z);
+  ground.scale.setScalar(gd / 2);
+  ground.position.set(c.x, 0, c.z);
+
+  key.position.set(c.x + r * 1.7, c.y + r * 2.8, c.z + r * 1.5);
+  key.target.position.copy(c);
+  const sc = key.shadow.camera;
+  sc.left = sc.bottom = -r * 1.9; sc.right = sc.top = r * 1.9;
+  sc.near = .05; sc.far = r * 12; sc.updateProjectionMatrix();
+
+  camera.near = Math.max(r / 600, .0005);
+  camera.far = r * 90;
+  camera.updateProjectionMatrix();
+  controls.minDistance = r * .15;
+  controls.maxDistance = r * 14;
+
+  camera.position.set(c.x + r * 1.45, c.y + r * .8, c.z + r * 2.15);
+  controls.target.copy(c);
+  controls.update();
+}
+
+function show(gltf, label){
+  if (root){ scene.remove(root); disposeTree(root); root = null; }
+  mixer = null; actions = []; clips = gltf.animations || []; playing = false;
+
+  root = gltf.scene || gltf.scenes[0];
+  scene.add(root);
+
+  let tris = 0;
+  root.traverse(o => {
+    if (o.isMesh){
+      o.castShadow = true;
+      o.receiveShadow = true;
+      const g = o.geometry;
+      if (g){
+        const n = g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0);
+        if (!/-colonly$/.test(o.name)) tris += n / 3;
+      }
+    }
+    if (o.isLight){ o.intensity *= .08; }          // don't blast the scene
+    if (/-colonly$/.test(o.name)) o.visible = false; // hidden collision hulls
+  });
+
+  frame();
+  buildClips();
+  $('reset').onclick = frame;
+
+  const bb = visibleBox();
+  const sz = bb.getSize(new THREE.Vector3());
+  $('stats').textContent =
+    label + '\n' +
+    Math.round(tris).toLocaleString() + ' triangles · ' +
+    clips.length + ' animation' + (clips.length === 1 ? '' : 's') + '\n' +
+    'W ' + sz.x.toFixed(2) + '  H ' + sz.y.toFixed(2) + '  D ' + sz.z.toFixed(2) + ' m';
+  document.title = 'Narrator Studio — ' + label;
+}
+
+function buildClips(){
+  const sel = $('clip'), btn = $('play');
+  sel.innerHTML = '';
+  if (!clips.length){
+    sel.disabled = btn.disabled = true;
+    sel.value = '';
+    return;
+  }
+  sel.disabled = btn.disabled = false;
+  clips.forEach((c, i) => {
+    const o = document.createElement('option');
+    o.value = i;
+    o.textContent = c.name || ('clip ' + (i + 1));
+    sel.appendChild(o);
+  });
+  mixer = new THREE.AnimationMixer(root);
+  actions = clips.map(c => mixer.clipAction(c));
+  actions.forEach(a => { a.enabled = true; a.setEffectiveWeight(0); });
+  sel.value = 0;
+  playClip(0);
+}
+
+function playClip(i){
+  if (!mixer || !actions[i]) return;
+  actions.forEach(a => a.setEffectiveWeight(0));
+  const a = actions[i];
+  a.reset(); a.setEffectiveWeight(1); a.play();
+  playing = true;
+  $('play').textContent = 'Pause';
+  $('play').classList.add('on');
+}
+
+$('clip').onchange = e => playClip(+e.target.value);
+
+$('play').onclick = () => {
+  playing = !playing;
+  actions.forEach(a => { a.paused = !playing; });
+  $('play').textContent = playing ? 'Pause' : 'Play';
+  $('play').classList.toggle('on', playing);
+};
+
+/* ---------- loading ---------- */
+function loadBuffer(buf, label){
+  try {
+    new GLTFLoader().parse(buf, '', g => show(g, label), e => fail('Parse error: ' + (e && e.message ? e.message : e)));
+  } catch (e){
+    fail('Parse error: ' + e.message);
+  }
+}
+
+function loadFile(f){
+  if (!/\.(glb|gltf)$/i.test(f.name)) return fail('Not a .glb or .gltf file.');
+  const rd = new FileReader();
+  rd.onload = () => loadBuffer(rd.result, f.name);
+  rd.onerror = () => fail('Could not read the file.');
+  rd.readAsArrayBuffer(f);
+}
+
+function loadURL(url, label){
+  fetch(url)
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .then(b => loadBuffer(b, label))
+    .catch(e => fail('Could not load ' + label + ' (' + e.message + '). ' +
+      'Drag the .glb onto the page, or run START_VIEWER.bat.'));
+}
+
+/* quick-load buttons (work when served over http) */
+const QUICK = [
+  ['Studio V2 — full scene', 'models/studio_v2_full_scene.glb', 'room + seated narrator'],
+  ['Room — empty set', 'models/room_interior_set.glb', 'the studio shell'],
+  ['M008 — old man', 'models/narrator_old_man_M008.glb', 'narrator, overcoat'],
+  ['M009 — old woman', 'models/narrator_old_woman_M009.glb', 'narrator, hair physics']
+];
+QUICK.forEach(([label, file, tag]) => {
+  const b = document.createElement('button');
+  b.dataset.file = file;
+  b.innerHTML = label + '<br><span class="tag">' + tag + '</span>';
+  b.onclick = () => {
+    [...$('quick').children].forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    loadURL(file, label);
+  };
+  $('quick').appendChild(b);
+});
+
+/* file picker + drag & drop */
+$('pick').onclick = () => $('file').click();
+$('file').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0]); };
+
+let dragDepth = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('dragleave', e => { if (--dragDepth <= 0) document.body.classList.remove('dragging'); });
+addEventListener('drop', e => {
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('dragging');
+  const f = [...e.dataTransfer.files].find(x => /\.(glb|gltf)$/i.test(x.name));
+  if (f) loadFile(f); else fail('Drop a .glb or .gltf file.');
+});
+
+/* toggles */
+$('rot').onclick = e => {
+  controls.autoRotate = !controls.autoRotate;
+  e.currentTarget.classList.toggle('on', controls.autoRotate);
+};
+$('wire').onclick = e => {
+  const on = e.currentTarget.classList.toggle('on');
+  if (root) root.traverse(o => {
+    if (o.isMesh && !/-colonly$/.test(o.name)){
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+        if (m && 'wireframe' in m) m.wireframe = on;
+      });
+    }
+  });
+};
+
+/* resize + loop */
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+window.__viewer = {renderer, scene, camera, controls, THREE};
+
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (mixer && playing) mixer.update(dt);
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+/* ?file=models/NAME.glb auto-load (used when served) */
+const qf = new URLSearchParams(location.search).get('file');
+if (qf) loadURL(qf, qf.split('/').pop());
+</script>
+</body>
+</html>
