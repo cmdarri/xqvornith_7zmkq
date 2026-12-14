@@ -378,5 +378,18 @@
     "path": "preview.png",
     "bytes": 543913,
     "sha256": "7c4c595cc6a35be5ca13f4fb2f2435e5c8f2795e87504497e84fa44842557aee"
-  }
+  },
+  "renders": [
+    {
+      "path": "renders/AI_stops_Racists_9x16_Eiwilmf.html",
+      "title": "AI Rates Racists - 9:16",
+      "kind": "self-contained HTML video (canvas + WebAudio)",
+      "bytes": 20568226,
+      "mb": 19.62,
+      "sha256": "48148cd59bcfe191b4c02f57fd9df42fdac791d8f4a34275bb73b270d96cf375",
+      "self_contained": true,
+      "external_references": 0,
+      "embedded_base64_mb": 3.5
+    }
+  ]
 }

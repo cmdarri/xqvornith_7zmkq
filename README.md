@@ -127,6 +127,23 @@ walk through the face set), so facial animation is interchangeable between them.
 
 ---
 
+## Renders
+
+Short video pieces built from this set, kept here so the source stays with the models.
+
+| File | Size | What it is |
+|---|---|---|
+| `renders/AI_stops_Racists_9x16_Eiwilmf.html` | 19.62 MB | A finished 9:16 video page, titled *"AI Rates Racists - 9:16"* |
+
+It is a **single self-contained HTML file** — fonts, audio and images are embedded as
+base64 (3.5 MB of payload), there are zero external `src`/`href` references and no local
+paths. Double-click it and it plays; no server, no folder of assets beside it.
+
+Note it is not a 3D scene and does not use the models above — it is an HTML/canvas render,
+stored here alongside them on request.
+
+---
+
 ## Open it
 
 ### Double-click `START_VIEWER.bat` (recommended)
@@ -161,6 +178,8 @@ NARRATOR_STUDIO/
 │  └─ narrator_old_woman_M009.glb   old woman narrator
 ├─ AI_GUIDE.md                      production brief for the couple shot
 ├─ preview.png                      reference render of the couple shot
+├─ renders/
+│  └─ AI_stops_Racists_9x16_Eiwilmf.html   finished 9:16 video page, self-contained
 ├─ viewer.html                      the 3D viewer (UI)
 ├─ viewer.bundle.js                 three.js + GLTFLoader + OrbitControls
 ├─ start_viewer.py                  local server, random free port
