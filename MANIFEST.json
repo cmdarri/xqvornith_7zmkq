@@ -6,6 +6,13 @@
   "format": "glTF 2.0 binary (.glb)",
   "assets": [
     {
+      "path": "models/couple_studio_outfits.glb",
+      "description": "Couple studio with switchable outfits (classic + parka / classic + granny dress) and seated cloth drape. Switch with outfits.js; see outfit_work/HANDOFF.md",
+      "bytes": 95932748,
+      "mb": 91.49,
+      "sha256": "11bfbc2db0cd7396b6d324acc3709c67c844e375f08e615965d23c9c5156bb4c"
+    },
+    {
       "library_id": null,
       "path": "models/couple_studio.glb",
       "description": "Couple studio scene: room + husband and wife seated, 6 cameras, 3 lights",
