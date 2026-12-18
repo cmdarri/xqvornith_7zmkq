@@ -30,8 +30,12 @@ def hits(P, V, T, sign, maxd):
     return out
 cases = [('husband classic', 'Classic_husband_trousers', ['Classic_husband_coat_vc', 'Classic_husband_rib']),
          ('wife classic', 'Classic_wife_trousers', ['Classic_wife_coat_vc', 'Classic_wife_rib']),
-         ('husband parka', 'Parka_Trousers', ['Parka_Shell'])]
+         ('husband parka', 'Parka_Trousers', ['Parka_Shell']),
+         ('husband overcoat', 'Overcoat_Trousers', ['Overcoat_Shell']),
+         ('wife wintercoat', 'Wintercoat_Trousers', ['Wintercoat_Shell'])]
+ONLY = sys.argv[2:] 
 for label, legs, garments in cases:
+    if ONLY and not any(o in label for o in ONLY): continue
     worst = 0; total = 0; n = 0
     for c in CL:
         ai = [a['name'] for a in j['animations']].index(c); A = Anim(g, ai)

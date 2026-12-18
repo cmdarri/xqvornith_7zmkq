@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from gltfkit import *
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 SRC = os.path.join(REPO, 'models', 'Narator studio 2026-12-17 04-23 PM v2.glb')
-BASE = os.path.join(REPO, 'models', 'couple_studio_outfits.glb')
+BASE = sys.argv[2] if len(sys.argv) > 2 else os.path.join(REPO, 'models', 'couple_studio_outfits.glb')
 DST = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'models', 'couple_studio_outfits_paper.glb')
 S = GLB(SRC); D = GLB(BASE); W = Writer(D); j = W.j
 

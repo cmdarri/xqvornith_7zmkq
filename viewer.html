@@ -219,7 +219,7 @@ function buildOutfits(){
   const box = $('outfits');
   box.innerHTML = '';
   const o = Outfits.attach(root);
-  const names = {classic:'Classic', parka:'Parka + khussa', granny:'Granny dress'};
+  const names = {classic:'Classic', parka:'Parka + khussa', granny:'Granny dress', overcoat:'Black overcoat + fur hat', wintercoat:'Striped coat + fur hat'};
   Object.entries(o.options()).forEach(([who, ids]) => {
     const h = document.createElement('div'); h.className = 'who'; h.textContent = who + ' outfit';
     const row = document.createElement('div'); row.className = 'row';

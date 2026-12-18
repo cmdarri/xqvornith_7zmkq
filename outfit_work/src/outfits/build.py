@@ -4,9 +4,9 @@ from base import *
 from geo import normals
 
 CLASSIC_SHARED = {'skin_vc'}   # stays in Body for every outfit
-GROUP = {('husband', 'classic'): 'Outfit_Husband_Classic', ('husband', 'parka'): 'Outfit_Husband_Parka',
-         ('wife', 'classic'): 'Outfit_Wife_Classic', ('wife', 'granny'): 'Outfit_Wife_Granny'}
-LABEL = {'classic': 'Classic coat', 'parka': 'Parka + khussa', 'granny': 'Granny dress'}
+GROUP = {('husband', 'classic'): 'Outfit_Husband_Classic', ('husband', 'parka'): 'Outfit_Husband_Parka', ('husband', 'overcoat'): 'Outfit_Husband_Overcoat',
+         ('wife', 'classic'): 'Outfit_Wife_Classic', ('wife', 'granny'): 'Outfit_Wife_Granny', ('wife', 'wintercoat'): 'Outfit_Wife_Wintercoat'}
+LABEL = {'classic': 'Classic coat', 'parka': 'Parka + khussa', 'granny': 'Granny dress', 'overcoat': 'Black overcoat + fur hat', 'wintercoat': 'Striped coat + fur hat'}
 
 def part(who, outfit, name, V, T, mat, J, W, UV=None, seated=None, color=None, N=None):
     return dict(who=who, outfit=outfit, name=name, V=V, T=T, mat=mat, J=J, W=W, UV=UV, seated=seated, color=color, N=N)
@@ -16,7 +16,7 @@ class Builder:
         s.ch = chars; s.wr = Writer(g); s.j = s.wr.j
         s.j.setdefault('samplers', []); s.j['samplers'].append({'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497})
         s.sampler = len(s.j['samplers']) - 1
-        s.mats = {}; s.imgs = {}; s.groups = {}; s.morph_nodes = []
+        s.mats = {}; s.imgs = {}; s.groups = {}; s.morph_nodes = []; s.part_mesh = {}
     def tex(s, fname):
         if fname not in s.imgs:
             im = s.wr.add_image(open(f'{TEX}/{fname}', 'rb').read())
@@ -58,9 +58,14 @@ class Builder:
             S = ch.from_world(p['seated'], p['J'], p['W'])
             prim['targets'] = [{'POSITION': wr.add_accessor(S - V, 'VEC3', 5126, 34962, minmax=True), 'NORMAL': wr.add_accessor(normals(S, T) - N, 'VEC3', 5126, 34962)}]
             mesh['weights'] = [0.0]; mesh['extras'] = {'targetNames': ['seated']}
-        s.j['meshes'].append(mesh)
+        s.j['meshes'].append(mesh); s.part_mesh[p['name']] = len(s.j['meshes']) - 1
         n = s.add_node(p['who'], p['outfit'], p['name'], len(s.j['meshes']) - 1)
         if p['seated'] is not None: s.morph_nodes.append(n)
+    def clone_part(s, who, outfit, src_name, new_name):
+        """same geometry (shared accessors, incl. the seated morph target) as an existing part, in another outfit group"""
+        m = copy.deepcopy(s.j['meshes'][s.part_mesh[src_name]]); m['name'] = new_name
+        s.j['meshes'].append(m); n = s.add_node(who, outfit, new_name, len(s.j['meshes']) - 1)
+        if m.get('weights'): s.morph_nodes.append(n)
     def reuse_prims(s, who, outfit, name, prims):
         for k, pr in enumerate(prims):
             mn = s.j['materials'][pr['material']]['name']
