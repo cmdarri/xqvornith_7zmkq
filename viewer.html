@@ -219,7 +219,7 @@ function buildOutfits(){
   const box = $('outfits');
   box.innerHTML = '';
   const o = Outfits.attach(root);
-  const names = {classic:'Classic', parka:'Parka + khussa', granny:'Granny dress', overcoat:'Black overcoat + fur hat', wintercoat:'Striped coat + fur hat'};
+  const names = {classic:'Classic', parka:'Parka + khussa', granny:'Granny dress', overcoat:'Black overcoat + fur hat', wintercoat:'Striped coat + fur hat', camel:'Camel coat + fedora', knit:'Cardigan + beanie', shearling:'Shearling + trapper'};
   Object.entries(o.options()).forEach(([who, ids]) => {
     const h = document.createElement('div'); h.className = 'who'; h.textContent = who + ' outfit';
     const row = document.createElement('div'); row.className = 'row';
@@ -235,6 +235,12 @@ function buildOutfits(){
       row.appendChild(b);
     });
     box.append(h, row);
+  });
+  o.accessories().forEach(id => {
+    const row = document.createElement('div'); row.className = 'row';
+    const b = document.createElement('button'); b.textContent = id; b.classList.toggle('on', o.accessory(id));
+    b.onclick = () => b.classList.toggle('on', o.accessory(id, !o.accessory(id)));
+    row.appendChild(b); box.append(row);
   });
   window.__outfits = o;
 }

@@ -31,3 +31,10 @@ python3 outfit_work/src/outfits/make.py              # writes models/couple_stud
 python3 outfit_work/src/outfits/verify_lossless.py models/couple_studio_outfits.glb
 ```
 Needs numpy, scipy, numba, pillow. `check.py` measures leg poke-through (slow).
+
+## Solo narrator winter looks and glasses (v4, v5, v6)
+
+Built from the 2026-12-19 v3 file by `outfit_work/src/winter_solo/`. v4 = classic + camel overcoat, v5 = classic + knit cardigan,
+v6 = classic + shearling jacket. All three have the glasses (`outfits.accessory('glasses', false)` hides them). The black
+overcoat is left out of these files and stays in v3. Rebuild: `cd outfit_work/src/winter_solo && python3 tex.py &&
+python3 assemble.py OUT.glb camel` (or `knit`, `shearling`).

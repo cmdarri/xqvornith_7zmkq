@@ -12,13 +12,16 @@
  *   ]);
  *   cue(currentTimeInSeconds);
  *
+ * Accessories (glasses) are independent of the outfit:  outfits.accessory('glasses', false);
+ *
  * Every outfit is animated by the same clips all the time, so switching only toggles visibility.
  */
 (function (global) {
   function attach(root, initial) {
-    const groups = {}, current = {};
+    const groups = {}, current = {}, extras = {};
     root.traverse(o => {
       const u = o.userData;
+      if (u && u.accessory_id) extras[u.accessory_id] = o;
       if (u && u.outfit_id && u.outfit_character) (groups[u.outfit_character] = groups[u.outfit_character] || {})[u.outfit_id] = o;
     });
     function set(who, id) {
@@ -45,7 +48,13 @@
       };
     }
     for (const who in groups) set(who, (initial && initial[who]) || 'classic');
-    return { set, options, timeline, current: () => Object.assign({}, current) };
+    function accessory(id, on) {
+      if (!extras[id]) throw new Error('No accessory "' + id + '"');
+      if (on !== undefined) extras[id].visible = !!on;
+      return extras[id].visible;
+    }
+    function accessories() { return Object.keys(extras); }
+    return { set, options, timeline, accessory, accessories, current: () => Object.assign({}, current) };
   }
   global.Outfits = { attach };
 })(typeof window !== 'undefined' ? window : globalThis);
