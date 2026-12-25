@@ -264,38 +264,149 @@ function applyFace(ch, t, speaking, partnerSpeak, mood, extra) {
   if (extra) extra(ch, t);
 }
 
+/* ---------- handheld mic prop ---------- */
+function makeMic() {
+  const g = new THREE.Group();
+  const blk = new THREE.MeshStandardMaterial({color: 0x131313, roughness: 0.4, metalness: 0.35});
+  const foam = new THREE.MeshStandardMaterial({color: 0x1d1d1f, roughness: 1, metalness: 0});
+  const silver = new THREE.MeshStandardMaterial({color: 0xc3c8ce, roughness: 0.25, metalness: 0.9});
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0135, 0.15, 20), blk); handle.position.y = -0.02; g.add(handle);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0138, 0.0138, 0.01, 20), silver); cap.position.y = -0.098; g.add(cap);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0245, 0.0185, 0.022, 24), silver); collar.position.y = 0.062; g.add(collar);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.036, 24, 18), foam); head.position.y = 0.098; head.scale.y = 1.12; g.add(head);
+  g.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = false; } });
+  return g;
+}
+const MIC_HEAD = 0.098;      // grip centre -> centre of the foam ball
+
+/* ---------- mouth position (found from the lip blendshape, in head-bone space) ---------- */
+function findMouthLocal(ch) {
+  ch.root.updateMatrixWorld(true);
+  const m = ch.face, geo = m.geometry, pos = geo.attributes.position;
+  const mt = geo.morphAttributes.position[m.morphTargetDictionary['mouthFunnel']];
+  let mx = 0; const disp = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) { disp[i] = Math.hypot(mt.getX(i), mt.getY(i), mt.getZ(i)); mx = Math.max(mx, disp[i]); }
+  const c = new THREE.Vector3(); let n = 0;
+  for (let i = 0; i < pos.count; i++) if (disp[i] > mx * 0.45) { c.x += pos.getX(i); c.y += pos.getY(i); c.z += pos.getZ(i); n++; }
+  c.divideScalar(Math.max(1, n));
+  c.applyMatrix4(m.matrixWorld);
+  const head = ch.bones.Head; head.updateMatrixWorld(true);
+  return head.worldToLocal(c);
+}
+const mouthW = ch => ch.mouthLocal.clone().applyMatrix4(ch.bones.Head.matrixWorld);
+
+/* ---------- arm IK + hand wrap ---------- */
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const wp = b => b.getWorldPosition(new THREE.Vector3());
+function aimBone(bone, from, to) {
+  const q = new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+  rotateBoneWorld(bone, q); bone.updateMatrixWorld(true);
+}
+function armIK(ch, side, T, pole) {
+  const B = ch.bones, up = B[side + 'Arm'], fo = B[side + 'ForeArm'], ha = B[side + 'Hand'];
+  ch.root.updateMatrixWorld(true);
+  const S = wp(up), E0 = wp(fo), W0 = wp(ha);
+  const a = S.distanceTo(E0), b = E0.distanceTo(W0);
+  const toT = T.clone().sub(S); let d = toT.length(); const u = toT.clone().divideScalar(d || 1);
+  const reach = d / (a + b);
+  d = clamp(d, Math.abs(a - b) + 0.01, a + b - 0.004);
+  const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
+  const p = pole.clone().sub(u.clone().multiplyScalar(pole.dot(u))).normalize();
+  const E = S.clone().addScaledVector(u, x).addScaledVector(p, h);
+  const Tc = S.clone().addScaledVector(u, d);
+  aimBone(up, E0.clone().sub(S), E.clone().sub(S));
+  const E1 = wp(fo), W1 = wp(ha);
+  aimBone(fo, W1.clone().sub(E1), Tc.clone().sub(E1));
+  return reach;
+}
+// tunables (can be changed from the console while testing: window.__tune)
+const TUNE = window.__tune = {ks: 1, cs: -1, fdw: [0, 0, -1], palm: 0.5, noff: 0.0, curl: [1.0, 1.25, 0.9], thumb: 0.45, thumbAxis: 1, pole: [0.35, -1, -0.3], wristBack: 0.055};
+function holdMic(ch, side, Mhead, a, fdLocalWant, mic) {
+  const B = ch.bones, hand = B[side + 'Hand'];
+  const yaw = ch.root.rotation.y;
+  const rotY = v => v.clone().applyAxisAngle(UP, yaw);
+  const fdWant = rotY(V3(...TUNE.fdw)).normalize();
+  const G = Mhead.clone().addScaledVector(a, -MIC_HEAD);
+  const Wt = G.clone().addScaledVector(fdWant, -TUNE.wristBack);
+  const reach = armIK(ch, side, Wt, rotY(V3(...TUNE.pole)).normalize());
+  const idx = B[side + 'HandIndex1'], mid = B[side + 'HandMiddle1'], pnk = B[side + 'HandPinky1'];
+  ch.root.updateMatrixWorld(true);
+  const kd = wp(idx).sub(wp(pnk)).normalize();
+  aimBone(hand, kd, a.clone().multiplyScalar(TUNE.ks));
+  let fd = wp(mid).sub(wp(hand)).normalize();
+  const fp = fd.clone().addScaledVector(a, -fd.dot(a)).normalize();
+  const tp = fdWant.clone().addScaledVector(a, -fdWant.dot(a)).normalize();
+  const ang = Math.atan2(a.dot(fp.clone().cross(tp)), fp.dot(tp));
+  rotateBoneWorld(hand, new THREE.Quaternion().setFromAxisAngle(a, ang)); hand.updateMatrixWorld(true);
+  // fingers wrap round the handle
+  const ax = a.clone().multiplyScalar(TUNE.cs);
+  for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (let j = 1; j <= 3; j++) {
+    const bn = B[side + 'Hand' + f + j]; if (!bn) continue;
+    rotateBoneWorld(bn, new THREE.Quaternion().setFromAxisAngle(ax, TUNE.curl[j - 1])); bn.updateMatrixWorld(true);
+  }
+  for (let j = 1; j <= 3; j++) {
+    const bn = B[side + 'HandThumb' + j]; if (!bn) continue;
+    rotateBoneWorld(bn, new THREE.Quaternion().setFromAxisAngle(ax.clone().multiplyScalar(TUNE.thumbAxis), TUNE.thumb)); bn.updateMatrixWorld(true);
+  }
+  fd = wp(mid).sub(wp(hand)).normalize();
+  const P = wp(hand).addScaledVector(fd, wp(mid).distanceTo(wp(hand)) * TUNE.palm);
+  mic.position.copy(P).addScaledVector(a, TUNE.noff);
+  mic.quaternion.setFromUnitVectors(UP, a);
+  return reach;
+}
+
 /* ---------- choreography ---------- */
-const XN = -0.55, XS = 0.55;
+const KZ = 5.0;                      // both stand at the kerb side of the pavement
+const XN = -0.33, XS = 0.33;         // narrator left, stranger right (as the camera sees them)
+function kf(tr, t) {
+  if (t <= tr[0][0]) return tr[0][1];
+  for (let i = 0; i < tr.length - 1; i++) { const [t0, v0] = tr[i], [t1, v1] = tr[i + 1]; if (t <= t1) return lerp(v0, v1, sstep((t - t0) / (t1 - t0))); }
+  return tr[tr.length - 1][1];
+}
 function narrX(t) {
-  if (t <= 2.2) return -5.0 + 1.71 * t;
-  const k = clamp((t - 2.2) / 0.75, 0, 1);
-  return (-5.0 + 1.71 * 2.2) + (XN - (-5.0 + 1.71 * 2.2)) * (1 - (1 - k) * (1 - k));
+  const v0 = 1.5, x0 = -3.555, T1 = 1.5, TD = 1.3;
+  if (t <= T1) return x0 + v0 * t;
+  const s = Math.min(t - T1, TD), x1 = x0 + v0 * T1;
+  return x1 + v0 * s - 0.5 * (v0 / TD) * s * s;
 }
 function strX(t) {
-  if (t <= 2.2) return -2.3 + 1.3 * t;
-  if (t < 20.45) return XS;
-  const s = t - 20.45; const a = 1.7 / 0.8;
+  const v0 = 1.3, x0 = -2.15, T1 = 1.5, TD = 0.815;
+  if (t <= T1) return x0 + v0 * t;
+  if (t < 20.45) { const s = Math.min(t - T1, TD), x1 = x0 + v0 * T1; return x1 + v0 * s - 0.5 * (v0 / TD) * s * s; }
+  const s = t - 20.45, a = 1.7 / 0.8;
   return XS + (s < 0.8 ? 0.5 * a * s * s : 0.5 * a * 0.64 + 1.7 * (s - 0.8));
 }
 const vel = (f, t) => (f(t + 0.02) - f(t - 0.02)) / 0.04;
+const YN = 0.28, YS = -0.22;
+function narrYaw(t) {
+  if (t < 2.3) return Math.PI / 2;
+  if (t < 21.2) return lerp(Math.PI / 2, YN, sstep((t - 2.3) / 0.8));
+  return lerp(YN, 1.15, sstep((t - 21.2) / 0.9));
+}
 function strYaw(t) {
-  if (t < 2.1) return Math.PI / 2;
-  if (t < 20.0) return lerp(Math.PI / 2, -Math.PI / 2, sstep((t - 2.1) / 0.85));
-  return lerp(-Math.PI / 2, Math.PI / 2, sstep((t - 20.0) / 0.75));
+  if (t < 1.9) return Math.PI / 2;
+  if (t < 20.0) return lerp(Math.PI / 2, YS, sstep((t - 1.9) / 0.85));
+  return lerp(YS, Math.PI / 2, sstep((t - 20.0) / 0.75));
 }
 const STRIDE = 1.28;
+// 0 = mic at the narrator's mouth, 1 = at the stranger's mouth; REST = hangs in front of him
+const SWING = [[0, 0], [2.5, 0], [2.95, 1], [6.2, 1], [6.58, 0], [8.7, 0], [9.1, 1], [20.5, 1]];
+const REST = [[0, 0], [20.55, 0], [21.4, 1]];
+// who each person looks at: 0 = camera, 1 = the other person
+const GAZE_N = [[0, 0.5], [2.55, 0.5], [2.9, 1], [6.3, 1], [6.6, 0.4], [8.9, 0.4], [9.2, 1], [19.8, 1], [20.6, 0.6], [21.5, 0.3]];
+const GAZE_S = [[0, 0.4], [2.2, 0.4], [2.75, 0.1], [6.4, 0.1], [6.7, 0.9], [8.9, 0.9], [9.2, 0.1], [13.0, 0.1], [13.5, 0.55], [14.1, 0.1], [19.6, 0.1], [20.0, 0.6], [20.6, 0.2]];
 
 function poseChar(ch, t, kind) {
   const isN = kind === 'n';
   const xf = isN ? narrX : strX;
   const x = xf(t);
-  ch.root.position.set(x, SIDEWALK_Y, SW_Z);
-  ch.root.rotation.y = isN ? Math.PI / 2 : strYaw(t);
+  ch.root.position.set(x, SIDEWALK_Y, KZ);
+  ch.root.rotation.y = isN ? narrYaw(t) : strYaw(t);
   const sp = Math.abs(vel(xf, t));
   const walkW = sstep(sp / 0.55);
   const talkS = speakAmt(t, isN ? NARR_SPEAK : STR_SPEAK, 0.3);
   let waveW = 0;
-  if (isN) waveW = sstep((t - 21.0) / 0.3) * 0.95;
+  if (isN) waveW = sstep((t - 21.0) / 0.3) * 0.9;
   const remain = Math.max(0, 1 - walkW - waveW);
   const talkW = remain * talkS, idleW = remain - talkW;
   const dist = x - xf(0);
@@ -308,13 +419,13 @@ function poseChar(ch, t, kind) {
   A.Idle.setEffectiveWeight(idleW); A.Wave.setEffectiveWeight(waveW);
   ch.mixer.update(0);
   ch.root.updateMatrixWorld(true);
-  return {x, sp, talkS};
+  return {x, sp, talkS, walkW};
 }
-function headLook(ch, tx, t, nod) {
-  const yaw = ch.root.rotation.y;
+function headLook(ch, tgt, walkW, t, nod) {
+  const yaw = ch.root.rotation.y, p = ch.root.position;
   const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-  const want = Math.atan2(tx - ch.root.position.x, 0.0001);
-  let rel = clamp(wrapPi(want - yaw), -1.15, 1.15);
+  const want = Math.atan2(tgt.x - p.x, tgt.z - p.z);
+  const rel = clamp(wrapPi(want - yaw), -0.95, 0.95) * (1 - walkW);
   const right = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
   const apply = (bone, ya, pi, ro) => {
     if (!bone) return;
@@ -328,60 +439,77 @@ function headLook(ch, tx, t, nod) {
   apply(ch.bones.Head, rel * 0.55 + nod.yaw, nod.pitch * 0.65, nod.roll * 0.6);
 }
 
-/* ---------- camera ---------- */
+/* ---------- camera: on the pavement, looking across the road ---------- */
 const camera = new THREE.PerspectiveCamera(36, W / H, 0.05, 500);
-const Y = 1.74;
+const CY = 1.45;
 const shots = [
-  // behind the narrator, following, then the turn
-  {t0: 0, t1: 2.72, f: (t, p) => ({pos: [narrX(t) - 2.6, 1.72, SW_Z - 0.55], look: [lerp(strX(t), narrX(t) + 1.3, 0.35), 1.45, SW_Z + 0.02], fov: 40})},
-  // OTS on stranger
-  {t0: 2.72, t1: 6.5, f: (t, p) => ({pos: [lerp(-1.75, -1.55, p), 1.66, 6.02], look: [0.55, 1.64, 6.34], fov: lerp(36, 32, p)})},
-  // reverse OTS on narrator
-  {t0: 6.5, t1: 9.0, f: (t, p) => ({pos: [lerp(1.75, 1.6, p), 1.62, 6.9], look: [-0.55, 1.6, 6.52], fov: lerp(36, 32, p)})},
-  // stranger close
-  {t0: 9.0, t1: 11.3, f: (t, p) => ({pos: [lerp(-1.35, -1.0, p), 1.66, 6.1], look: [0.55, 1.65, 6.4], fov: lerp(31, 26, p)})},
-  // side two-shot from the road
-  {t0: 11.3, t1: 14.2, f: (t, p) => ({pos: [lerp(-2.9, -2.5, p), 1.55, 5.75], look: [0.25, 1.46, 6.45], fov: 46})},
-  // stranger, other angle
-  {t0: 14.2, t1: 17.0, f: (t, p) => ({pos: [lerp(-1.55, -1.1, p), 1.78, 6.78], look: [0.55, 1.62, 6.45], fov: lerp(34, 29, p)})},
-  // push in
-  {t0: 17.0, t1: 19.75, f: (t, p) => ({pos: [lerp(-1.1, -0.72, p), 1.6, 6.15], look: [0.55, 1.64, 6.4], fov: lerp(28, 23, p)})},
-  // wide: he leaves, narrator waves
-  {t0: 19.75, t1: DUR + 1, f: (t, p) => ({pos: [-2.7, 1.55, SW_Z - 0.8], look: [lerp(0.4, 2.4, sstep((t - 19.75) / 2.6)), 1.42, SW_Z + 0.05], fov: lerp(40, 44, p)})}
+  // wide: both walk in from the left, camera drifts along with them
+  {t0: 0, t1: 2.72, f: (t, p) => ({pos: [lerp(-2.4, -0.1, sstep(t / 2.7)), CY, 7.6], look: [lerp(-2.4, 0.0, sstep(t / 2.7)), 1.2, KZ], fov: lerp(66, 54, sstep(t / 2.7))})},
+  // stranger answers: push in, mic arm sweeps in from the left
+  {t0: 2.72, t1: 6.5, f: (t, p) => ({pos: [lerp(0.15, 0.05, p), 1.5, lerp(7.2, 6.5, sstep(p))], look: [lerp(0.22, 0.4, p), 1.5, KZ], fov: lerp(46, 37, sstep(p))})},
+  // narrator asks
+  {t0: 6.5, t1: 9.0, f: (t, p) => ({pos: [lerp(0.15, 0.0, p), 1.5, lerp(6.8, 6.5, p)], look: [lerp(-0.2, -0.38, p), 1.5, KZ], fov: lerp(40, 36, p)})},
+  // two-shot
+  {t0: 9.0, t1: 11.3, f: (t, p) => ({pos: [lerp(0.0, 0.08, p), CY, 7.7], look: [0.0, 1.3, KZ], fov: 54})},
+  // stranger close, a little lower
+  {t0: 11.3, t1: 14.2, f: (t, p) => ({pos: [lerp(-0.28, -0.18, p), 1.36, 6.4], look: [0.4, 1.5, KZ], fov: lerp(32, 28, p)})},
+  // medium two-shot
+  {t0: 14.2, t1: 17.0, f: (t, p) => ({pos: [lerp(0.2, 0.05, p), 1.5, 7.2], look: [0.02, 1.38, KZ], fov: lerp(50, 47, p)})},
+  // slow push-in on the stranger
+  {t0: 17.0, t1: 19.75, f: (t, p) => ({pos: [lerp(-0.2, 0.0, p), 1.52, lerp(6.9, 6.3, p)], look: [0.4, 1.55, KZ], fov: lerp(36, 27, p)})},
+  // wide: he leaves, narrator waves and turns to look for the next person
+  {t0: 19.75, t1: DUR + 1, f: (t, p) => ({pos: [0.1, 1.42, 7.8], look: [lerp(0.0, 0.3, sstep((t - 19.9) / 2.4)), 1.25, KZ], fov: lerp(56, 63, sstep((t - 19.9) / 2.4))})}
 ];
 function setCamera(t) {
   let s = shots[shots.length - 1];
   for (const sh of shots) if (t >= sh.t0 && t < sh.t1) { s = sh; break; }
   const p = clamp((t - s.t0) / (s.t1 - s.t0), 0, 1);
-  const c = s.f(t, p);
-  // hand-held feel
+  const c = window.__co || s.f(t, p);
   const k = (a, b) => Math.sin(t * a + b) + 0.5 * Math.sin(t * a * 2.3 + b * 1.7);
-  const sh = 0.010;
+  const sh = 0.008;
   camera.position.set(c.pos[0] + k(1.3, 0.2) * sh, c.pos[1] + k(1.7, 1.1) * sh * 0.8, c.pos[2] + k(1.1, 2.0) * sh);
   camera.fov = c.fov; camera.updateProjectionMatrix();
   camera.up.set(0, 1, 0);
-  camera.lookAt(c.look[0] + k(0.9, 3) * 0.015, c.look[1] + k(1.2, 4) * 0.012, c.look[2]);
-  camera.rotateZ(k(0.7, 5) * 0.004);
+  camera.lookAt(c.look[0] + k(0.9, 3) * 0.012, c.look[1] + k(1.2, 4) * 0.010, c.look[2]);
+  camera.rotateZ(k(0.7, 5) * 0.003);
+  camera.updateMatrixWorld(true);
 }
 
 /* ---------- per-frame ---------- */
-let narr, strg;
+let narr, strg, mic;
+function micFrame(t) {
+  const yN = narr.root.rotation.y, yS = strg.root.rotation.y;
+  const fN = V3(Math.sin(yN), 0, Math.cos(yN)), fS = V3(Math.sin(yS), 0, Math.cos(yS));
+  const mN = mouthW(narr), mS = mouthW(strg);
+  const Mn = mN.clone().addScaledVector(fN, 0.085).add(V3(0.045, -0.062, 0));
+  const Ms = mS.clone().addScaledVector(fS, 0.085).add(V3(-0.05, -0.062, 0));
+  const Mr = narr.root.position.clone().add(V3(0.1, 1.08, 0.3).applyAxisAngle(UP, yN));
+  const sw = kf(SWING, t), rs = kf(REST, t);
+  const M = Mn.clone().lerp(Ms, sw).lerp(Mr, rs);
+  const S = wp(narr.bones.LeftArm);
+  const dirH = V3(M.x - S.x, 0, M.z - S.z).normalize();
+  const a = dirH.multiplyScalar(0.45).add(V3(0, 0.88, 0)).addScaledVector(fN, 0.1).normalize();
+  holdMic(narr, 'Left', M, a, null, mic);
+}
 function render(t) {
   t = clamp(t, 0, DUR);
   for (const m of movers) m(t);
   const pn = poseChar(narr, t, 'n'), ps = poseChar(strg, t, 's');
-  // head/eyes
+  setCamera(t);
   const nodN = {pitch: 0.05 * Math.sin(t * 1.3) + 0.04 * pn.talkS * Math.sin(t * 5.1), yaw: 0.03 * Math.sin(t * 0.8), roll: 0};
   let sPitch = 0.04 * Math.sin(t * 1.1) + 0.06 * ps.talkS * Math.sin(t * 4.3);
   let sYaw = 0.03 * Math.sin(t * 0.9), sRoll = 0.02 * Math.sin(t * 1.7);
-  if (t > 3.0 && t < 6.4) { sPitch += 0.05 * Math.sin(t * 6.0); sYaw += 0.04 * Math.sin(t * 5.0); }       // hurried little head jerks
-  if (t > 4.75 && t < 6.0) sPitch += 0.2 * sstep((t - 4.75) / 0.25) * (1 - sstep((t - 5.6) / 0.35));          // glance at the ringing phone
-  if (t > 14.28 && t < 15.05) { const w = Math.sin(t * 32); sPitch += 0.06 * Math.abs(w); sRoll += 0.05 * Math.sin(t * 11); } // chuckle
-  if (t > 11.2 && t < 11.9) sPitch += 0.12 * Math.sin(((t - 11.2) / 0.7) * Math.PI);                         // sharp exhale
-  if (t > 19.6 && t < 20.3) sPitch += 0.1 * Math.sin(((t - 19.6) / 0.7) * Math.PI);                          // sigh
-  headLook(narr, strg.root.position.x, t, nodN);
-  headLook(strg, narr.root.position.x, t, {pitch: sPitch, yaw: sYaw, roll: sRoll});
-  // faces
+  if (t > 3.0 && t < 6.4) { sPitch += 0.05 * Math.sin(t * 6.0); sYaw += 0.04 * Math.sin(t * 5.0); }
+  if (t > 4.75 && t < 6.0) sPitch += 0.2 * sstep((t - 4.75) / 0.25) * (1 - sstep((t - 5.6) / 0.35));
+  if (t > 14.28 && t < 15.05) { const w = Math.sin(t * 32); sPitch += 0.06 * Math.abs(w); sRoll += 0.05 * Math.sin(t * 11); }
+  if (t > 11.2 && t < 11.9) sPitch += 0.12 * Math.sin(((t - 11.2) / 0.7) * Math.PI);
+  if (t > 19.6 && t < 20.3) sPitch += 0.1 * Math.sin(((t - 19.6) / 0.7) * Math.PI);
+  const hN = wp(narr.bones.Head), hS = wp(strg.bones.Head);
+  const camP = camera.position;
+  headLook(narr, camP.clone().lerp(hS, kf(GAZE_N, t)), pn.walkW, t, nodN);
+  headLook(strg, camP.clone().lerp(hN, kf(GAZE_S, t)), ps.walkW, t, {pitch: sPitch, yaw: sYaw, roll: sRoll});
+  narr.root.updateMatrixWorld(true); strg.root.updateMatrixWorld(true);
+  micFrame(t);
   const nSpeak = speakAmt(t, NARR_SPEAK, 0.08), sSpeak = speakAmt(t, STR_SPEAK, 0.08);
   applyFace(narr, t, nSpeak, sSpeak, moodAt(NARR_MOOD, t));
   applyFace(strg, t, sSpeak, nSpeak, moodAt(STR_MOOD, t), (ch, tt) => {
@@ -389,10 +517,10 @@ function render(t) {
     if (tt > 11.2 && tt < 11.85) { const k = Math.sin(((tt - 11.2) / 0.65) * Math.PI); setMorph(ch, 'cheekPuff', 0.5 * k); setMorph(ch, 'mouthFunnel', 0.25 * k); }
     if (tt > 4.75 && tt < 6.0) { const k = sstep((tt - 4.75) / 0.25) * (1 - sstep((tt - 5.6) / 0.35)); setMorph(ch, 'eyeLookDownLeft', 0.45 * k); setMorph(ch, 'eyeLookDownRight', 0.45 * k); }
   });
-  setCamera(t);
   sun.target.position.set(0, 0, 6); sun.position.set(6, 22, 16);
   renderer.render(scene, camera);
 }
+
 
 /* ---------- player ---------- */
 let actx = null, adest = null, abuf = null, asrc = null;
@@ -432,7 +560,7 @@ function startRec() {
   chunks = []; recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
   recorder.onstop = () => {
     const blob = new Blob(chunks, {type: recorder.mimeType}); const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'ai_street_interview_test.' + (recorder.mimeType.includes('mp4') ? 'mp4' : 'webm'); a.click(); recorder = null; $('rc').textContent = '\u23FA Record video';
+    a.href = URL.createObjectURL(blob); a.download = 'ai_street_interview_v2.' + (recorder.mimeType.includes('mp4') ? 'mp4' : 'webm'); a.click(); recorder = null; $('rc').textContent = '\u23FA Record video';
   };
   recorder.start(); $('rc').textContent = '\u23F9 Recording…'; seek(0); play();
 }
@@ -452,6 +580,8 @@ function stopRec() { if (recorder && recorder.state !== 'inactive') recorder.sto
     await buildStreet();
     narr = await makeChar('narrator', 11);
     strg = await makeChar('npc', 23);
+    narr.mouthLocal = findMouthLocal(narr); strg.mouthLocal = findMouthLocal(strg);
+    mic = makeMic(); scene.add(mic);
     $('ld').style.display = 'none';
     render(0); updateUI();
     $('pp').onclick = () => playing ? pause() : play();

@@ -10,7 +10,7 @@ A={
  'lamp':g(W+'props/M053_*'),'lamp2':g(W+'props/M070_*'),'tree':g(W+'environment/M143_*'),'stall':g(W+'props/M056_*'),
  'car':g(W+'ships_vehicles/M079_*'),'car2':g(W+'ships_vehicles/M088_*'),'van':g(W+'ships_vehicles/M097_*'),
  'pickup':g(W+'ships_vehicles/M082_*'),'bus':g(W+'ships_vehicles/M080_*'),
- 'voice':'/mnt/user-data/uploads/fdfda087-street_interview.mp3',
+ 'voice':'/home/claude/work/street_interview.mp3',
 }
 subprocess.check_call(['npx','esbuild','src/main.js','--bundle','--minify','--format=esm','--outfile=dist/main.js','--log-level=warning'])
 js=open('dist/main.js',encoding='utf-8').read().replace('</script','<\\/script')
@@ -19,7 +19,7 @@ for k,f in A.items():
     b=base64.b64encode(gzip.compress(open(f,'rb').read(),6)).decode()
     parts.append(f'<script type=text/plain id=a_{k}>{b}</script>')
 lip=open('lip.json').read()
-html=f'''<!DOCTYPE html><html lang=en><head><meta charset="utf-8"><title>AI Street Interview - test - 9:16</title><meta name="viewport" content="width=device-width,initial-scale=1">
+html=f'''<!DOCTYPE html><html lang=en><head><meta charset="utf-8"><title>AI Street Interview - v2 - 9:16</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{{margin:0;background:#000;color:#cfe;font-family:Georgia,serif}}
 #stage{{position:relative;display:flex;justify-content:center}}canvas#cv{{height:calc(100vh - 60px);height:calc(100dvh - 60px);max-width:100vw;object-fit:contain;aspect-ratio:9/16;background:#000;cursor:pointer}}
 #bar{{display:flex;gap:8px;align-items:center;justify-content:center;height:56px;flex-wrap:nowrap;padding:0 6px}}
@@ -33,5 +33,5 @@ button{{font:14px Georgia,serif;padding:7px 14px;border-radius:7px;background:#1
 <script type=text/plain id=lip>{lip}</script>
 <script type=module>{js}</script></body></html>'''
 os.makedirs('out',exist_ok=True)
-open('out/ai_street_interview_test_9x16.html','w',encoding='utf-8').write(html)
+open('out/ai_street_interview_v2_9x16.html','w',encoding='utf-8').write(html)
 print('html MB',round(len(html)/1048576,1))
