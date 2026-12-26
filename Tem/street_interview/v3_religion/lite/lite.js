@@ -468,7 +468,7 @@ function body(ch, t, talkS) {
   }
 }
 const HK = (s, t, amp, ph, hy) => ({
-  pocket: {p: [s * 0.21, 0.86, 0.07], pole: [s * 0.7, -0.5, -0.8], tw: 0, curl: 1.0, sh: 0},
+  pocket: {p: [s * 0.16, 0.95, 0.0], pole: [s * 0.7, -0.5, -0.8], tw: 0, curl: 1.0, sh: 0},
   hang:   {p: [s * 0.24, 0.80, 0.04], pole: [s * 0.5, -1, -0.3], tw: s * 0.2, curl: 0.4, sh: 0},
   beat:   {p: [s * (0.30 + 0.04 * Math.sin(t * 3.1 + ph)), 1.06 + 0.13 * amp + 0.03 * Math.sin(t * 5.3 + ph), 0.28 + 0.08 * Math.sin(t * 2.3 + ph * 2)], pole: [s * 0.5, -1, -0.3], tw: s * 0.5, curl: 0.3 + 0.12 * Math.sin(t * 2 + ph), sh: 0},
   flick:  {p: [s * (0.34 + 0.12 * Math.sin(t * 7 + ph)), 1.12 + 0.09 * Math.sin(t * 7 + 1 + ph), 0.34], pole: [s * 0.6, -1, -0.2], tw: s * 1.0, curl: 0.25, sh: 0},
@@ -492,13 +492,7 @@ function setHand(ch, side, P, k) {
   ch.root.updateMatrixWorld(true);
   const axis = wp(hand).sub(wp(fo)).normalize();
   rotateBoneWorld(hand, new THREE.Quaternion().setFromAxisAngle(axis, P.tw * (TUNE.twistSign || 1))); hand.updateMatrixWorld(true);
-  const kd = wp(B[side + 'HandIndex1']).sub(wp(B[side + 'HandPinky1'])).normalize().multiplyScalar(-1);
-  const wj = [1, 1.1, 0.8];
-  for (const [fi, f] of ['Index', 'Middle', 'Ring', 'Pinky'].entries()) for (let j = 1; j <= 3; j++) {
-    const bn = B[side + 'Hand' + f + j]; if (!bn) continue;
-    rotateBoneWorld(bn, new THREE.Quaternion().setFromAxisAngle(kd, P.curl * wj[j - 1] * (1 + 0.12 * fi))); bn.updateMatrixWorld(true);
-  }
-  for (let j = 1; j <= 3; j++) { const bn = B[side + 'HandThumb' + j]; if (!bn) continue; rotateBoneWorld(bn, new THREE.Quaternion().setFromAxisAngle(kd, P.curl * 0.45)); bn.updateMatrixWorld(true); }
+  // fingers keep the model's own relaxed finger pose from its clip (my curl code twisted them)
 }
 function handsFor(ch, t, talkS, hands, sides) {
   ch.root.updateMatrixWorld(true);
